@@ -71,7 +71,16 @@ def extraer_anuncios():
     anuncios = {}
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(
+            headless=True,
+            args=[
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--single-process",
+                "--disable-gpu",
+            ],
+        )
         page = browser.new_page()
 
         for tipo in TIPOS:
