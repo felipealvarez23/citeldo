@@ -1,4 +1,4 @@
-name: Build and push extractor image
+name: Build, push, and deploy extractor image
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - trunk
     paths:
       - "extractor/**"
-      - ".github/workflows/deploy.yml"
+      - ".github/workflows/deploy-extractor.yml"
 
 permissions:
   contents: read
@@ -48,3 +48,12 @@ jobs:
           tags: |
             ${{ steps.login-ecr.outputs.registry }}/citeldo/extractor:latest
             ${{ steps.login-ecr.outputs.registry }}/citeldo/extractor:${{ steps.image-tag.outputs.tag }}
+
+      - name: Update extractor Lambda image
+        env:
+          IMAGE_URI: ${{ steps.login-ecr.outputs.registry }}/citeldo/extractor:${{ steps.image-tag.outputs.tag }}
+        run: |
+          aws lambda update-function-code \
+            --function-name "citeldo-extractor" \
+            --image-uri "$IMAGE_URI" \
+            --region "${{ vars.AWS_REGION }}"

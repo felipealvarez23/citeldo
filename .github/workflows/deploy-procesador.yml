@@ -1,0 +1,54 @@
+name: Deploy procesador Lambda
+
+on:
+  push:
+    branches:
+      - trunk
+    paths:
+      - "procesador/**"
+      - ".github/workflows/deploy-procesador.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Build deployment package
+        shell: bash
+        run: |
+          package_dir="$RUNNER_TEMP/lambda-package"
+          mkdir -p "$package_dir"
+          python -m pip install --disable-pip-version-check --no-input \
+            --target "$package_dir" \
+            -r procesador/requirements.txt
+          cp procesador/lambda_function.py "$package_dir/"
+          (cd "$package_dir" && zip -q -r "$RUNNER_TEMP/procesador.zip" .)
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy processor code
+        env:
+          LAMBDA_FUNCTION_NAME: citeldo-procesador
+        run: |
+          aws lambda update-function-code \
+            --function-name "$LAMBDA_FUNCTION_NAME" \
+            --region "${{ vars.AWS_REGION }}" \
+            --zip-file "fileb://${RUNNER_TEMP}/procesador.zip"
